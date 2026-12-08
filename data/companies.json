@@ -1,0 +1,68 @@
+{
+  "acme": {
+    "name": "Acme",
+    "news": "Acme opened a new office in Chennai in November 2026 and is hiring 40 sales staff.",
+    "products": ["A1 warehouse picker robot", "A2 small warehouse robot"],
+    "pain_points": ["Slow onboarding of new sales staff", "Leads tracked in spreadsheets"]
+  },
+  "globex": {
+    "name": "Globex",
+    "news": "Globex signed a deal with three retail chains in September 2026.",
+    "products": ["Delivery tracking software for retail shops"],
+    "pain_points": ["Customer support tickets growing fast", "No single view of customers"]
+  },
+  "initech": {
+    "name": "Initech",
+    "news": "Initech won a 3-year IT support contract with a state bank.",
+    "products": ["IT support services", "Cloud migration"],
+    "pain_points": ["Manual reporting takes days", "High staff turnover"]
+  },
+  "umbrella foods": {
+    "name": "Umbrella Foods",
+    "news": "Umbrella Foods is building a new factory in Coimbatore.",
+    "products": ["Packaged snacks", "Frozen meals"],
+    "pain_points": ["Stock planning errors", "Delayed supplier payments"]
+  },
+  "stark textiles": {
+    "name": "Stark Textiles",
+    "news": "Stark Textiles started exporting to Europe this year.",
+    "products": ["Cotton fabrics", "School uniforms"],
+    "pain_points": ["Export paperwork is slow", "Many small orders by email"]
+  },
+  "wayne logistics": {
+    "name": "Wayne Logistics",
+    "news": "Wayne Logistics added 200 electric delivery vans.",
+    "products": ["Same-day delivery", "Warehouse storage"],
+    "pain_points": ["Route planning by hand", "Late delivery complaints"]
+  },
+  "hooli health": {
+    "name": "Hooli Health",
+    "news": "Hooli Health opened 5 new clinics in Bengaluru.",
+    "products": ["Clinics", "Online doctor appointments"],
+    "pain_points": ["Missed appointments", "Patient records in different systems"]
+  },
+  "vandelay imports": {
+    "name": "Vandelay Imports",
+    "news": "Vandelay Imports moved to a bigger warehouse in Mumbai.",
+    "products": ["Imported kitchenware", "Latex gloves"],
+    "pain_points": ["Customs delays", "Tracking many small suppliers"]
+  },
+  "soylent farms": {
+    "name": "Soylent Farms",
+    "news": "Soylent Farms got organic certification for all its farms.",
+    "products": ["Organic vegetables", "Farm-to-shop delivery"],
+    "pain_points": ["Weather-based demand changes", "Shops paying late"]
+  },
+  "pied piper": {
+    "name": "Pied Piper",
+    "news": "Pied Piper raised a new funding round in October 2026.",
+    "products": ["Data compression platform"],
+    "pain_points": ["Small team doing sales and support", "No CRM yet"]
+  },
+  "oscorp": {
+    "name": "Oscorp",
+    "news": "Oscorp passed a new safety audit at its main plant.",
+    "products": ["Industrial chemicals"],
+    "pain_points": ["Safety reports done by hand", "Long sales cycles"]
+  }
+}
