@@ -37,27 +37,37 @@ def send_approved(run_id):
 
 
 def crm_summary(run_id):
-    counts = {"approved": 0, "rejected": 0, "edited and approved": 0}
-    logged = {"approved": 0, "rejected": 0, "edited and approved": 0}
+    approved = 0
+    approved_rows = 0
+    rejected = 0
+    rejected_rows = 0
+    edited = 0
+    edited_rows = 0
     for draft in get_drafts(run_id):
         row = get_crm_activity(run_id, draft["email"])
         for decision in get_decisions(draft["id"]):
-            action = decision["action"]
-            if action in counts:
-                counts[action] = counts[action] + 1
+            if decision["action"] == "approved":
+                approved = approved + 1
+                if row is not None:
+                    approved_rows = approved_rows + 1
+            if decision["action"] == "rejected":
+                rejected = rejected + 1
+                if row is not None:
+                    rejected_rows = rejected_rows + 1
+            if decision["action"] == "edited and approved":
+                edited = edited + 1
                 if row is not None and row["body"] == draft["body"]:
-                    logged[action] = logged[action] + 1
+                    edited_rows = edited_rows + 1
 
-    lines = [f"Approved {counts['approved']} -> sent + logged {logged['approved']} rows"]
-    if logged["rejected"] == 0:
-        lines.append(f"Rejected {counts['rejected']} -> no CRM row")
+    lines = [f"Approved {approved} -> sent + logged {approved_rows} rows"]
+    if rejected_rows == 0:
+        lines.append(f"Rejected {rejected} -> no CRM row")
     else:
-        lines.append(f"Rejected {counts['rejected']} -> {logged['rejected']} CRM rows (this is wrong)")
-    edited = counts["edited and approved"]
-    if logged["edited and approved"] == edited:
+        lines.append(f"Rejected {rejected} -> {rejected_rows} CRM rows (this is wrong)")
+    if edited_rows == edited:
         lines.append(f"Edited {edited} -> logged with edited body")
     else:
-        lines.append(f"Edited {edited} -> only {logged['edited and approved']} logged with edited body")
+        lines.append(f"Edited {edited} -> only {edited_rows} logged with edited body")
     return lines
 
 

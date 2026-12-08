@@ -42,9 +42,8 @@ def edit_and_approve(draft_id, reviewer, subject, body, reason=""):
     draft = check_move(draft_id, "APPROVED", reviewer)
     try:
         EmailDraft(subject=subject, body=body, personalisation_points=draft["personalisation_points"])
-    except ValidationError as error:
-        problem = error.errors()[0]
-        raise ValueError(f"{problem['loc'][0]}: {problem['msg']}")
+    except ValidationError:
+        raise ValueError("the subject needs 5 to 90 characters and the body needs 80 to 1200 characters")
     update_email(draft_id, subject, body)
     return move(draft_id, "APPROVED", "edited and approved", reviewer, reason)
 

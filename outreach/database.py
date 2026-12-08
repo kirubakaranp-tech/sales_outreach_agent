@@ -161,13 +161,11 @@ def get_drafts(run_id, status=None):
     return drafts
 
 
-DRAFT_WITH_NOTES = ("SELECT drafts.*, research.notes FROM drafts LEFT JOIN research "
-                    "ON research.run_id = drafts.run_id AND research.company = drafts.company")
-
-
 def get_draft(draft_id):
     conn = connect()
-    row = conn.execute(DRAFT_WITH_NOTES + " WHERE drafts.id = ?", (draft_id,)).fetchone()
+    row = conn.execute("SELECT drafts.*, research.notes FROM drafts LEFT JOIN research "
+                       "ON research.run_id = drafts.run_id AND research.company = drafts.company "
+                       "WHERE drafts.id = ?", (draft_id,)).fetchone()
     conn.close()
     if row is None:
         return None
@@ -176,7 +174,9 @@ def get_draft(draft_id):
 
 def get_drafts_by_status(status):
     conn = connect()
-    rows = conn.execute(DRAFT_WITH_NOTES + " WHERE drafts.status = ? ORDER BY drafts.id", (status,)).fetchall()
+    rows = conn.execute("SELECT drafts.*, research.notes FROM drafts LEFT JOIN research "
+                        "ON research.run_id = drafts.run_id AND research.company = drafts.company "
+                        "WHERE drafts.status = ? ORDER BY drafts.id", (status,)).fetchall()
     conn.close()
     drafts = []
     for row in rows:
