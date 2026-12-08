@@ -57,9 +57,13 @@ def test_at_most_3_searches_run_at_the_same_time():
     assert len(results) == 10
 
 
-def test_the_limit_makes_it_faster_than_one_by_one():
-    result = run_research()
-    assert result["seconds"] < 10 * 0.05
+def test_the_limit_makes_it_faster_than_one_by_one(monkeypatch):
+    monkeypatch.setattr(research, "SEARCH_DELAY", 0.1)
+    monkeypatch.setattr(research, "CONCURRENCY", 1)
+    one_by_one = run_research()["seconds"]
+    monkeypatch.setattr(research, "CONCURRENCY", 3)
+    three_at_a_time = run_research()["seconds"]
+    assert three_at_a_time < one_by_one
 
 
 def test_every_step_is_in_the_audit_trail():
