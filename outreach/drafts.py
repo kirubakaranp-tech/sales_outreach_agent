@@ -59,40 +59,39 @@ def allowed_text(prospect, notes):
 
 def draft_one(prospect, notes, llm=ask_llm):
     prompt = make_prompt(prospect, notes)
-    feedback = ""
     draft = None
     problems = []
     for attempt in range(MAX_ATTEMPTS):
-        answer = llm(SYSTEM_PROMPT, prompt + feedback)
+        answer = llm(SYSTEM_PROMPT, prompt)
         try:
             draft = EmailDraft.model_validate_json(read_json(answer))
-        except ValueError as error:
+        except ValueError:
             draft = None
-            problems = [f"the answer is not valid: {str(error)[:200]}"]
-            feedback = f"\n\nYour last answer was not valid: {str(error)[:200]}\nReply with the JSON object only."
+            problems = ["the answer is not a valid email JSON"]
+            prompt = prompt + "\n\nYour last answer was not valid. Reply with the JSON object only."
             continue
 
         email_text = draft.subject + "\n" + draft.body + "\n" + "\n".join(draft.personalisation_points)
         problems = find_unsupported_claims(email_text, allowed_text(prospect, notes))
-        if not problems:
+        if len(problems) == 0:
             return draft, "DRAFT", []
-        feedback = ("\n\nYour last email had claims that are not in the research notes: " + "; ".join(problems)
-                    + ". Write it again without them.")
+        prompt = prompt + "\n\nYour last email had claims that are not in the research notes: " + ", ".join(problems)
     return draft, "BLOCKED", problems
 
 
-def save_samples(run_id, count=3):
-    drafts = get_drafts(run_id, status="DRAFT")[:count]
-    lines = [f"# Sample drafts ({run_id})", ""]
-    for draft in drafts:
-        lines += [f"## {draft['company']} - {draft['contact_name']}", "", f"**Subject:** {draft['subject']}", "",
-                  draft["body"], "", "**Personalisation points:**"]
-        for point in draft["personalisation_points"]:
-            lines.append(f"- {point}")
-        lines.append("")
+def save_samples(run_id):
+    drafts = get_drafts(run_id, status="DRAFT")
     os.makedirs(os.path.dirname(SAMPLES_FILE), exist_ok=True)
     with open(SAMPLES_FILE, "w", encoding="utf-8") as file:
-        file.write("\n".join(lines))
+        file.write(f"# Sample drafts ({run_id})\n\n")
+        for draft in drafts[:3]:
+            file.write(f"## {draft['company']} - {draft['contact_name']}\n\n")
+            file.write(f"**Subject:** {draft['subject']}\n\n")
+            file.write(draft["body"] + "\n\n")
+            file.write("**Personalisation points:**\n")
+            for point in draft["personalisation_points"]:
+                file.write(f"- {point}\n")
+            file.write("\n")
 
 
 def run_drafts(run_id=None, llm=ask_llm):

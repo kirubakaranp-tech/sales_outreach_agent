@@ -48,7 +48,7 @@ def main(run_id=None, count=5):
             totals[criterion] = totals[criterion] + scores[criterion]
     averages = []
     for criterion in CRITERIA:
-        averages.append(f"{totals[criterion] / len(rows):.1f}")
+        averages.append(str(round(totals[criterion] / len(rows), 1)))
     lines.append(f"| | **Average** | {averages[0]} | {averages[1]} | {averages[2]} | |")
 
     os.makedirs(os.path.dirname(RATINGS_FILE), exist_ok=True)

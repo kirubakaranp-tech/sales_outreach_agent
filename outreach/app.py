@@ -8,10 +8,7 @@ app = Flask(__name__)
 
 
 def go_to_list(status, reviewer, message="", error=""):
-    if error:
-        response = redirect(url_for("index", status=status, error=error))
-    else:
-        response = redirect(url_for("index", status=status, message=message))
+    response = redirect(url_for("index", status=status, message=message, error=error))
     response.set_cookie("reviewer", reviewer)
     return response
 
