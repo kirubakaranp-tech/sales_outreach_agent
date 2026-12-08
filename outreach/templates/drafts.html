@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<nav class="tabs">
+  {% for name in statuses %}
+  <a href="{{ url_for('index', status=name) }}" class="{{ 'active' if name == status else '' }}">
+    {{ name }} ({{ counts.get(name, 0) }})</a>
+  {% endfor %}
+</nav>
+
+{% if message %}<p class="message">{{ message }}</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+{% for draft in drafts %}
+<div class="card">
+  <h2>{{ draft.company }} <span class="badge {{ draft.status }}">{{ draft.status }}</span></h2>
+  <p class="to">To: {{ draft.contact_name }} &lt;{{ draft.email }}&gt; | {{ draft.run_id }}</p>
+  <div class="research"><b>Research summary:</b> {{ draft.notes }}</div>
+  <p><b>Subject:</b> {{ draft.subject }}</p>
+  <div class="body">{{ draft.body }}</div>
+
+  {% for decision in draft.decisions %}
+  <p class="decision {{ decision.status }}">
+    {{ decision.action|capitalize }} by {{ decision.reviewer }} on {{ decision.created_at|replace("T", " ") }}
+    {% if decision.reason %}<br><b>Reason:</b> {{ decision.reason }}{% endif %}
+  </p>
+  {% endfor %}
+  {% if draft.crm %}
+  <p class="decision SENT">Logged in the CRM as row {{ draft.crm.id }} (run {{ draft.crm.run_id }})</p>
+  {% endif %}
+
+  {% if draft.status == "DRAFT" %}
+  <form method="post" action="{{ url_for('decide', draft_id=draft.id) }}">
+    <label>Reviewer</label>
+    <input name="reviewer" value="{{ reviewer }}" placeholder="Your name" required>
+    <label>Reason (needed to reject)</label>
+    <textarea name="reason" rows="2"></textarea>
+    <button name="action" value="approve" class="green">Approve</button>
+    <a href="{{ url_for('edit', draft_id=draft.id) }}" class="button blue">Edit and Approve</a>
+    <button name="action" value="reject" class="red">Reject</button>
+  </form>
+  {% elif draft.status == "APPROVED" %}
+  <form method="post" action="{{ url_for('send_draft', draft_id=draft.id) }}">
+    <label>Reviewer</label>
+    <input name="reviewer" value="{{ reviewer }}" placeholder="Your name" required>
+    <button class="green">Send</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<p>No {{ status }} emails.
+  {% if status == "DRAFT" %}Run <code>python -m outreach.drafts</code> to make new drafts.{% endif %}</p>
+{% endfor %}
+{% endblock %}

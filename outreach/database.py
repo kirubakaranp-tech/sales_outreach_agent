@@ -47,6 +47,24 @@ def connect():
         status TEXT,
         problems TEXT,
         created_at TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS decisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        draft_id INTEGER,
+        run_id TEXT,
+        company TEXT,
+        action TEXT,
+        status TEXT,
+        reviewer TEXT,
+        reason TEXT,
+        created_at TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS crm_activities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        prospect_id TEXT,
+        email_subject TEXT,
+        body TEXT,
+        sent_at TEXT,
+        run_id TEXT,
+        UNIQUE (run_id, prospect_id))""")
     return conn
 
 
@@ -100,7 +118,7 @@ def latest_run_id():
 
 def delete_drafts(run_id):
     conn = connect()
-    conn.execute("DELETE FROM drafts WHERE run_id = ?", (run_id,))
+    conn.execute("DELETE FROM drafts WHERE run_id = ? AND status IN ('DRAFT', 'BLOCKED', 'NO_RESEARCH')", (run_id,))
     conn.commit()
     conn.close()
 
@@ -122,6 +140,13 @@ def save_draft(run_id, prospect, draft, status, problems):
     conn.close()
 
 
+def to_draft(row):
+    draft = dict(row)
+    draft["personalisation_points"] = json.loads(draft["personalisation_points"])
+    draft["problems"] = json.loads(draft["problems"])
+    return draft
+
+
 def get_drafts(run_id, status=None):
     conn = connect()
     if status is None:
@@ -132,8 +157,97 @@ def get_drafts(run_id, status=None):
     conn.close()
     drafts = []
     for row in rows:
-        draft = dict(row)
-        draft["personalisation_points"] = json.loads(draft["personalisation_points"])
-        draft["problems"] = json.loads(draft["problems"])
-        drafts.append(draft)
+        drafts.append(to_draft(row))
     return drafts
+
+
+DRAFT_WITH_NOTES = ("SELECT drafts.*, research.notes FROM drafts LEFT JOIN research "
+                    "ON research.run_id = drafts.run_id AND research.company = drafts.company")
+
+
+def get_draft(draft_id):
+    conn = connect()
+    row = conn.execute(DRAFT_WITH_NOTES + " WHERE drafts.id = ?", (draft_id,)).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    return to_draft(row)
+
+
+def get_drafts_by_status(status):
+    conn = connect()
+    rows = conn.execute(DRAFT_WITH_NOTES + " WHERE drafts.status = ? ORDER BY drafts.id", (status,)).fetchall()
+    conn.close()
+    drafts = []
+    for row in rows:
+        drafts.append(to_draft(row))
+    return drafts
+
+
+def count_by_status():
+    conn = connect()
+    rows = conn.execute("SELECT status, COUNT(*) AS total FROM drafts GROUP BY status").fetchall()
+    conn.close()
+    counts = {}
+    for row in rows:
+        counts[row["status"]] = row["total"]
+    return counts
+
+
+def update_email(draft_id, subject, body):
+    conn = connect()
+    conn.execute("UPDATE drafts SET subject = ?, body = ? WHERE id = ?", (subject, body, draft_id))
+    conn.commit()
+    conn.close()
+
+
+def save_decision(draft, action, status, reviewer, reason):
+    conn = connect()
+    conn.execute("UPDATE drafts SET status = ? WHERE id = ?", (status, draft["id"]))
+    conn.execute("INSERT INTO decisions (draft_id, run_id, company, action, status, reviewer, reason, created_at) "
+                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 (draft["id"], draft["run_id"], draft["company"], action, status, reviewer, reason, now()))
+    conn.commit()
+    conn.close()
+
+
+def get_decisions(draft_id):
+    conn = connect()
+    rows = conn.execute("SELECT * FROM decisions WHERE draft_id = ? ORDER BY id", (draft_id,)).fetchall()
+    conn.close()
+    decisions = []
+    for row in rows:
+        decisions.append(dict(row))
+    return decisions
+
+
+def save_crm_activity(prospect_id, subject, body, run_id):
+    conn = connect()
+    cursor = conn.execute("INSERT OR IGNORE INTO crm_activities (prospect_id, email_subject, body, sent_at, run_id) "
+                          "VALUES (?, ?, ?, ?, ?)", (prospect_id, subject, body, now(), run_id))
+    conn.commit()
+    crm_id = None
+    if cursor.rowcount == 1:
+        crm_id = cursor.lastrowid
+    conn.close()
+    return crm_id
+
+
+def get_crm_activity(run_id, prospect_id):
+    conn = connect()
+    row = conn.execute("SELECT * FROM crm_activities WHERE run_id = ? AND prospect_id = ?",
+                       (run_id, prospect_id)).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    return dict(row)
+
+
+def get_crm_activities(run_id):
+    conn = connect()
+    rows = conn.execute("SELECT * FROM crm_activities WHERE run_id = ? ORDER BY id", (run_id,)).fetchall()
+    conn.close()
+    activities = []
+    for row in rows:
+        activities.append(dict(row))
+    return activities

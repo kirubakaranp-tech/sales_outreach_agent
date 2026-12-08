@@ -3,6 +3,7 @@ import json
 import pytest
 
 from outreach import database, drafts, evaluate, research
+from outreach.approval import approve
 from outreach.audit import get_audit
 from outreach.database import get_drafts
 from outreach.drafts import EmailDraft, draft_one, make_prompt, read_json, run_drafts
@@ -163,6 +164,17 @@ def test_drafting_again_replaces_the_old_drafts():
     run_drafts(run_id, grounded_llm)
     run_drafts(run_id, grounded_llm)
     assert len(get_drafts(run_id)) == 10
+
+
+def test_drafting_again_keeps_reviewed_drafts():
+    run_id = run_research()["run_id"]
+    run_drafts(run_id, grounded_llm)
+    first = get_drafts(run_id)[0]
+    approve(first["id"], "Nagarajan")
+    run_drafts(run_id, grounded_llm)
+    assert len(get_drafts(run_id)) == 10
+    assert get_drafts(run_id, status="APPROVED")[0]["id"] == first["id"]
+    assert len(get_drafts(run_id, status="DRAFT")) == 8
 
 
 def test_no_research_run_yet(capsys):

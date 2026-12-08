@@ -106,10 +106,18 @@ def run_drafts(run_id=None, llm=ask_llm):
     for prospect in load_prospects()[0]:
         prospects[prospect["company"]] = prospect
 
+    reviewed = []
+    for draft in get_drafts(run_id):
+        if draft["status"] in ["APPROVED", "REJECTED", "SENT"]:
+            reviewed.append(draft["company"])
+
     delete_drafts(run_id)
     counts = {"DRAFT": 0, "BLOCKED": 0, "NO_RESEARCH": 0}
     for row in get_research(run_id):
         prospect = prospects[row["company"]]
+        if prospect["company"] in reviewed:
+            print(f"  {prospect['company']:<18} already reviewed, kept")
+            continue
         if row["status"] != "researched":
             draft, status, problems = None, "NO_RESEARCH", []
         else:
@@ -129,7 +137,10 @@ def run_drafts(run_id=None, llm=ask_llm):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        run_drafts(sys.argv[1])
-    else:
-        run_drafts()
+    try:
+        if len(sys.argv) > 1:
+            run_drafts(sys.argv[1])
+        else:
+            run_drafts()
+    except RuntimeError as error:
+        print(f"Stopped: {error}")
