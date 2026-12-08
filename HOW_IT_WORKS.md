@@ -10,9 +10,9 @@ and returns the news, products and pain points of the company.
 **outreach/registry.py** - `REGISTRY` stores each tool with its schema and risk level.
 `search_company` is READ, so `execute_tool()` runs it at once. DELETE_SEND tools would need approval.
 
-**outreach/database.py** - SQLite tables in `data/outreach.db`: `runs`, `research` and `audit_log`.
-`start_run()` makes the next run id like `run_2026_001`. `save_research()` saves the notes of one
-prospect with its run id.
+**outreach/database.py** - SQLite tables in `data/outreach.db`: `runs`, `research`, `drafts` and
+`audit_log`. `start_run()` makes the next run id like `run_2026_001`. `save_research()` and
+`save_draft()` save each prospect with its run id.
 
 **outreach/audit.py** - `log_step()` saves every step in `audit_log`. Emails are masked first.
 `get_audit()` reads all steps of one run.
@@ -21,4 +21,19 @@ prospect with its run id.
 `asyncio.Semaphore(3)` lets only 3 searches run at the same time. A company with no search result
 is saved as "no research" and the others continue.
 
-**tests/** - checks the CSV validation, the mock search, the registry and the research step. Run `python -m pytest`.
+**outreach/llm.py** - `ask_llm()` sends a prompt to Groq with the key from `.env`.
+
+**outreach/drafts.py** - the prompt has the research notes, contact name, industry and our fixed pitch.
+The LLM must answer with JSON (subject, body, personalisation_points) and the Pydantic class
+`EmailDraft` checks it. Good emails are saved with status DRAFT. If the answer is not valid or fails the
+guardrail, the LLM gets one more try, then it is saved as BLOCKED. Prospects with no research are skipped.
+
+**outreach/guardrail.py** - every number and name in the email must be in the notes or the pitch, and
+words like "guarantee" are not allowed. It is a simple check and can miss a made-up claim with no number
+or name, so you also rate accuracy yourself.
+
+**outreach/evaluate.py** - asks you to rate 5 drafts from 1 to 5 for relevance, tone and accuracy and
+saves `results/rating_table.md`.
+
+**tests/** - checks the CSV validation, the mock search, the registry, research, drafts and the rating.
+The tests use a fake LLM, so they need no API key. Run `python -m pytest`.
