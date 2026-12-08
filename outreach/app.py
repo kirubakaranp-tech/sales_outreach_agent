@@ -1,6 +1,7 @@
 from flask import Flask, redirect, render_template, request, url_for
 
-from outreach.approval import STATUSES, approve, edit_and_approve, list_drafts, reject, send
+from outreach.approval import STATUSES, approve, edit_and_approve, list_drafts, reject
+from outreach.crm import send_and_log
 from outreach.database import count_by_status, get_draft
 
 app = Flask(__name__)
@@ -71,10 +72,11 @@ def save_edit(draft_id):
 def send_draft(draft_id):
     reviewer = request.form.get("reviewer", "").strip()
     try:
-        draft = send(draft_id, reviewer)
+        send_and_log(draft_id, reviewer)
     except ValueError as error:
         return go_to_list("APPROVED", reviewer, error=str(error))
-    return go_to_list("APPROVED", reviewer, message=f"{draft['company']} sent (mock, no real email)")
+    draft = get_draft(draft_id)
+    return go_to_list("APPROVED", reviewer, message=f"{draft['company']} sent (mock) and logged in the CRM")
 
 
 if __name__ == "__main__":

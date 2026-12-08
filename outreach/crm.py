@@ -1,0 +1,93 @@
+import sys
+
+from outreach import tools
+from outreach.approval import check_move, move
+from outreach.audit import log_step
+from outreach.database import (get_crm_activities, get_crm_activity, get_decisions, get_drafts, latest_run_id,
+                               save_crm_activity)
+from outreach.registry import execute_tool
+
+
+def log_to_crm(draft):
+    crm_id = save_crm_activity(draft["email"], draft["subject"], draft["body"], draft["run_id"])
+    if crm_id is not None:
+        log_step(draft["run_id"], "crm_logged", {"company": draft["company"], "crm_id": crm_id})
+    return crm_id
+
+
+def send_and_log(draft_id, reviewer):
+    draft = check_move(draft_id, "SENT", reviewer)
+    crm_id = None
+    if get_crm_activity(draft["run_id"], draft["email"]) is None:
+        args = {"to": draft["email"], "subject": draft["subject"], "body": draft["body"]}
+        result = execute_tool("send_email", args, approved=draft["status"] == "APPROVED")
+        if not result["ok"]:
+            raise ValueError(result["error"])
+        crm_id = log_to_crm(draft)
+    move(draft_id, "SENT", "sent", reviewer)
+    return crm_id
+
+
+def send_approved(run_id):
+    sent = []
+    for draft in get_drafts(run_id, status="APPROVED"):
+        crm_id = send_and_log(draft["id"], "agent")
+        sent.append((draft["company"], crm_id))
+    return sent
+
+
+def crm_summary(run_id):
+    counts = {"approved": 0, "rejected": 0, "edited and approved": 0}
+    logged = {"approved": 0, "rejected": 0, "edited and approved": 0}
+    for draft in get_drafts(run_id):
+        row = get_crm_activity(run_id, draft["email"])
+        for decision in get_decisions(draft["id"]):
+            action = decision["action"]
+            if action in counts:
+                counts[action] = counts[action] + 1
+                if row is not None and row["body"] == draft["body"]:
+                    logged[action] = logged[action] + 1
+
+    lines = [f"Approved {counts['approved']} -> sent + logged {logged['approved']} rows"]
+    if logged["rejected"] == 0:
+        lines.append(f"Rejected {counts['rejected']} -> no CRM row")
+    else:
+        lines.append(f"Rejected {counts['rejected']} -> {logged['rejected']} CRM rows (this is wrong)")
+    edited = counts["edited and approved"]
+    if logged["edited and approved"] == edited:
+        lines.append(f"Edited {edited} -> logged with edited body")
+    else:
+        lines.append(f"Edited {edited} -> only {logged['edited and approved']} logged with edited body")
+    return lines
+
+
+def main(run_id=None):
+    if run_id is None:
+        run_id = latest_run_id()
+    if run_id is None:
+        print("No research run found. Run python -m outreach.research first.")
+        return None
+
+    print(f"Run id: {run_id}")
+    sent = send_approved(run_id)
+    for company, crm_id in sent:
+        print(f"  {company:<18} sent (mock) and logged as CRM row {crm_id}")
+    if not sent:
+        print("  Nothing new to send.")
+
+    lines = crm_summary(run_id)
+    for line in lines:
+        print(line)
+
+    print("CRM rows:")
+    for row in get_crm_activities(run_id):
+        print(f"  {row['id']} | {row['prospect_id']} | {row['email_subject']} | {row['sent_at']} | {row['run_id']}")
+    print(f"Mock emails are in {tools.OUTBOX_FILE}. Audit trail: python -m outreach.audit {run_id}")
+    return lines
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        main(sys.argv[1])
+    else:
+        main()

@@ -57,6 +57,14 @@ def connect():
         reviewer TEXT,
         reason TEXT,
         created_at TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS crm_activities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        prospect_id TEXT,
+        email_subject TEXT,
+        body TEXT,
+        sent_at TEXT,
+        run_id TEXT,
+        UNIQUE (run_id, prospect_id))""")
     return conn
 
 
@@ -211,3 +219,35 @@ def get_decisions(draft_id):
     for row in rows:
         decisions.append(dict(row))
     return decisions
+
+
+def save_crm_activity(prospect_id, subject, body, run_id):
+    conn = connect()
+    cursor = conn.execute("INSERT OR IGNORE INTO crm_activities (prospect_id, email_subject, body, sent_at, run_id) "
+                          "VALUES (?, ?, ?, ?, ?)", (prospect_id, subject, body, now(), run_id))
+    conn.commit()
+    crm_id = None
+    if cursor.rowcount == 1:
+        crm_id = cursor.lastrowid
+    conn.close()
+    return crm_id
+
+
+def get_crm_activity(run_id, prospect_id):
+    conn = connect()
+    row = conn.execute("SELECT * FROM crm_activities WHERE run_id = ? AND prospect_id = ?",
+                       (run_id, prospect_id)).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    return dict(row)
+
+
+def get_crm_activities(run_id):
+    conn = connect()
+    rows = conn.execute("SELECT * FROM crm_activities WHERE run_id = ? ORDER BY id", (run_id,)).fetchall()
+    conn.close()
+    activities = []
+    for row in rows:
+        activities.append(dict(row))
+    return activities

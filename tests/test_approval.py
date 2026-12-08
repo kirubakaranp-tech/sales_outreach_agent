@@ -1,9 +1,10 @@
 import pytest
 
-from outreach import database
+from outreach import database, tools
 from outreach.app import app
-from outreach.approval import approve, edit_and_approve, list_drafts, reject, send
+from outreach.approval import approve, edit_and_approve, list_drafts, reject
 from outreach.audit import get_audit
+from outreach.crm import send_and_log
 from outreach.database import (count_by_status, finish_run, get_decisions, get_draft, save_draft, save_research,
                                start_run)
 from outreach.drafts import EmailDraft
@@ -17,6 +18,7 @@ LONGER_BODY = BODY.replace("Would you like", "Would you and your team like")
 @pytest.fixture(autouse=True)
 def two_drafts(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_FILE", str(tmp_path / "data" / "outreach.db"))
+    monkeypatch.setattr(tools, "OUTBOX_FILE", str(tmp_path / "results" / "outbox.txt"))
     run_id = start_run()
     for company, contact in [("Acme", "Ravi Menon"), ("Globex", "Meera Iyer")]:
         prospect = {"company": company, "contact_name": contact, "email": f"sales@{company.lower()}.example"}
@@ -76,16 +78,16 @@ def test_reviewer_name_is_needed():
 
 def test_only_approved_emails_can_be_sent():
     with pytest.raises(ValueError, match="DRAFT, so it can not move to SENT"):
-        send(1, "Nagarajan")
+        send_and_log(1, "Nagarajan")
     reject(2, "Nagarajan", "Wrong person")
     with pytest.raises(ValueError, match="REJECTED, so it can not move to SENT"):
-        send(2, "Nagarajan")
+        send_and_log(2, "Nagarajan")
 
     approve(1, "Nagarajan")
-    send(1, "Nagarajan")
+    send_and_log(1, "Nagarajan")
     assert get_draft(1)["status"] == "SENT"
     with pytest.raises(ValueError):
-        send(1, "Nagarajan")
+        send_and_log(1, "Nagarajan")
     with pytest.raises(ValueError):
         approve(1, "Nagarajan")
 
@@ -190,4 +192,6 @@ def test_send_button_refuses_a_draft(client):
     approve(1, "Nagarajan")
     client.post("/drafts/1/send", data={"reviewer": "Nagarajan"})
     assert get_draft(1)["status"] == "SENT"
-    assert "Sent by Nagarajan" in client.get("/?status=SENT").get_data(as_text=True)
+    page = client.get("/?status=SENT").get_data(as_text=True)
+    assert "Sent by Nagarajan" in page
+    assert "Logged in the CRM as row 1" in page

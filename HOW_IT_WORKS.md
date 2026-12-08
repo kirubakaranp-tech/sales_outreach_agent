@@ -5,15 +5,15 @@ every field is filled, the email looks like an email and size is a number. Bad r
 printed with their line number. If a column is missing, it stops with an error.
 
 **outreach/tools.py** - `search_company(name)` is a mock web search. It reads `data/companies.json`
-and returns the news, products and pain points of the company. `send_email()` is a mock: it does not
-send a real email.
+and returns the news, products and pain points of the company. `send_email()` is a mock sender: it only
+adds the email to `results/outbox.txt`.
 
 **outreach/registry.py** - `REGISTRY` stores each tool with its schema and risk level.
 `search_company` is READ, so `execute_tool()` runs it at once. `send_email` is DELETE_SEND, so it only
 runs with `approved=True`.
 
 **outreach/database.py** - SQLite tables in `data/outreach.db`: `runs`, `research`, `drafts`,
-`decisions` and `audit_log`. `start_run()` makes the next run id like `run_2026_001`.
+`decisions`, `crm_activities` and `audit_log`. `start_run()` makes the next run id like `run_2026_001`.
 `save_research()` and `save_draft()` save each prospect with its run id.
 
 **outreach/audit.py** - `log_step()` saves every step in `audit_log`. Emails are masked first.
@@ -45,7 +45,14 @@ audit trail.
 
 **outreach/app.py** - the Flask web page, with the HTML in `outreach/templates/`. The tabs show the DRAFT,
 APPROVED, REJECTED and SENT emails. A DRAFT email has Approve, Edit and Approve, and Reject (needs a
-reason). An APPROVED email has a Send button.
+reason). An APPROVED email has a Send button, which uses `send_and_log()` from `crm.py`.
 
-**tests/** - checks the CSV validation, the mock search, the registry, research, drafts, the rating and
-the approval page. The tests use a fake LLM, so they need no API key. Run `python -m pytest`.
+**outreach/crm.py** - `send_and_log()` sends an APPROVED email with the mock sender and saves one row in
+`crm_activities` (the prospect_id is the email). The table has `UNIQUE (run_id, prospect_id)` and the insert
+is `INSERT OR IGNORE`, so the same email is never logged twice. Every CRM row has the run_id, and the audit
+trail gets a `crm_logged` step with the CRM row id. `python -m outreach.crm` sends all APPROVED emails and
+prints the summary. Running it again sends nothing new.
+
+**tests/** - checks the CSV validation, the mock search, the registry, research, drafts, the rating,
+the approval page and the CRM logging. The tests use a fake LLM, so they need no API key.
+Run `python -m pytest`.

@@ -24,6 +24,9 @@
     {% if decision.reason %}<br><b>Reason:</b> {{ decision.reason }}{% endif %}
   </p>
   {% endfor %}
+  {% if draft.crm %}
+  <p class="decision SENT">Logged in the CRM as row {{ draft.crm.id }} (run {{ draft.crm.run_id }})</p>
+  {% endif %}
 
   {% if draft.status == "DRAFT" %}
   <form method="post" action="{{ url_for('decide', draft_id=draft.id) }}">
