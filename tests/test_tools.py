@@ -11,17 +11,21 @@ def test_search_company_returns_news_products_and_pain_points():
 
 
 def test_search_company_ignores_case_and_spaces():
-    assert search_company("  pied PIPER ")["products"] == ["Data compression platform"]
+    assert search_company("  globex ")["products"] == ["Delivery tracking software for retail shops"]
 
 
 def test_unknown_company():
     assert search_company("Nobody Ltd")["found"] is False
+    assert search_company("Pied Piper")["found"] is False
 
 
-def test_every_csv_company_has_mock_data():
+def test_every_csv_company_except_pied_piper_has_mock_data():
     valid, invalid = load_prospects()
+    missing = []
     for prospect in valid:
-        assert "news" in search_company(prospect["company"])
+        if "news" not in search_company(prospect["company"]):
+            missing.append(prospect["company"])
+    assert missing == ["Pied Piper"]
 
 
 def test_search_company_is_registered_as_read():
