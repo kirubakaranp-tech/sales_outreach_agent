@@ -1,4 +1,4 @@
-from outreach.tools import search_company
+from outreach.tools import search_company, send_email
 
 RISK_LEVELS = ["READ", "WRITE", "DELETE_SEND"]
 
@@ -14,6 +14,22 @@ REGISTRY = {
             },
         },
         "risk": "READ",
+    },
+    "send_email": {
+        "fn": send_email,
+        "schema": {
+            "description": "Send an approved sales email. This is a mock, no real email is sent.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string", "description": "Email address of the contact"},
+                    "subject": {"type": "string", "description": "Email subject"},
+                    "body": {"type": "string", "description": "Email body"},
+                },
+                "required": ["to", "subject", "body"],
+            },
+        },
+        "risk": "DELETE_SEND",
     },
 }
 

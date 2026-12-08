@@ -1,0 +1,81 @@
+from flask import Flask, redirect, render_template, request, url_for
+
+from outreach.approval import STATUSES, approve, edit_and_approve, list_drafts, reject, send
+from outreach.database import count_by_status, get_draft
+
+app = Flask(__name__)
+
+
+def go_to_list(status, reviewer, message="", error=""):
+    if error:
+        response = redirect(url_for("index", status=status, error=error))
+    else:
+        response = redirect(url_for("index", status=status, message=message))
+    response.set_cookie("reviewer", reviewer)
+    return response
+
+
+@app.get("/")
+def index():
+    status = request.args.get("status", "DRAFT")
+    if status not in STATUSES:
+        status = "DRAFT"
+    return render_template("drafts.html", status=status, statuses=STATUSES, drafts=list_drafts(status),
+                           counts=count_by_status(), reviewer=request.cookies.get("reviewer", ""),
+                           message=request.args.get("message", ""), error=request.args.get("error", ""))
+
+
+@app.post("/drafts/<int:draft_id>/decide")
+def decide(draft_id):
+    reviewer = request.form.get("reviewer", "").strip()
+    reason = request.form.get("reason", "").strip()
+    try:
+        if request.form.get("action") == "reject":
+            draft = reject(draft_id, reviewer, reason)
+            message = f"{draft['company']} rejected"
+        else:
+            draft = approve(draft_id, reviewer, reason)
+            message = f"{draft['company']} approved"
+    except ValueError as error:
+        return go_to_list("DRAFT", reviewer, error=str(error))
+    return go_to_list("DRAFT", reviewer, message=message)
+
+
+@app.get("/drafts/<int:draft_id>/edit")
+def edit(draft_id):
+    draft = get_draft(draft_id)
+    if draft is None or draft["status"] != "DRAFT":
+        return redirect(url_for("index", error="only DRAFT emails can be edited"))
+    return render_template("edit.html", draft=draft, subject=draft["subject"], body=draft["body"],
+                           reviewer=request.cookies.get("reviewer", ""), reason="", error="")
+
+
+@app.post("/drafts/<int:draft_id>/edit")
+def save_edit(draft_id):
+    draft = get_draft(draft_id)
+    if draft is None:
+        return redirect(url_for("index", error="this draft does not exist"))
+    reviewer = request.form.get("reviewer", "").strip()
+    subject = request.form.get("subject", "").strip()
+    body = request.form.get("body", "").replace("\r\n", "\n").strip()
+    reason = request.form.get("reason", "").strip()
+    try:
+        edit_and_approve(draft_id, reviewer, subject, body, reason)
+    except ValueError as error:
+        return render_template("edit.html", draft=draft, subject=subject, body=body, reviewer=reviewer,
+                               reason=reason, error=str(error))
+    return go_to_list("DRAFT", reviewer, message=f"{draft['company']} edited and approved")
+
+
+@app.post("/drafts/<int:draft_id>/send")
+def send_draft(draft_id):
+    reviewer = request.form.get("reviewer", "").strip()
+    try:
+        draft = send(draft_id, reviewer)
+    except ValueError as error:
+        return go_to_list("APPROVED", reviewer, error=str(error))
+    return go_to_list("APPROVED", reviewer, message=f"{draft['company']} sent (mock, no real email)")
+
+
+if __name__ == "__main__":
+    app.run()

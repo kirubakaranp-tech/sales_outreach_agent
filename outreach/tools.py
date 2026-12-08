@@ -16,3 +16,7 @@ def search_company(name):
         return {"found": False, "message": f"no mock data for {name}"}
     company = companies[key]
     return {"news": company["news"], "products": company["products"], "pain_points": company["pain_points"]}
+
+
+def send_email(to, subject, body):
+    return {"sent": True, "to": to, "subject": subject}

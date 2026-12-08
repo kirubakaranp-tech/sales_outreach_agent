@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="{{ url_for('index') }}">&larr; Back to the list</a></p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<div class="card">
+  <h2>Edit and approve: {{ draft.company }} <span class="badge {{ draft.status }}">{{ draft.status }}</span></h2>
+  <p class="to">To: {{ draft.contact_name }} &lt;{{ draft.email }}&gt; | {{ draft.run_id }}</p>
+  <div class="research"><b>Research summary:</b> {{ draft.notes }}</div>
+  <form method="post">
+    <label>Subject</label>
+    <input name="subject" value="{{ subject }}" required minlength="5" maxlength="90">
+    <label>Body</label>
+    <textarea name="body" rows="15" required minlength="80" maxlength="1200">{{ body }}</textarea>
+    <label>Reviewer</label>
+    <input name="reviewer" value="{{ reviewer }}" placeholder="Your name" required>
+    <label>What did you change? (optional)</label>
+    <input name="reason" value="{{ reason }}">
+    <button class="green">Save and Approve</button>
+    <a href="{{ url_for('index') }}" class="button grey">Cancel</a>
+  </form>
+</div>
+{% endblock %}
