@@ -1,7 +1,7 @@
-from flask import Flask, redirect, render_template, request, url_for
+from flask import Flask, jsonify, redirect, render_template, request, url_for
 
 from outreach.approval import STATUSES, approve, edit_and_approve, list_drafts, reject
-from outreach.crm import send_and_log
+from outreach.crm import CRMDownError, send_and_log
 from outreach.database import count_by_status, get_draft, latest_run_id
 
 app = Flask(__name__)
@@ -72,10 +72,23 @@ def send_draft(draft_id):
     reviewer = request.form.get("reviewer", "").strip()
     try:
         send_and_log(draft_id, reviewer)
-    except ValueError as error:
+    except (ValueError, CRMDownError) as error:
         return go_to_list("APPROVED", reviewer, error=str(error))
     draft = get_draft(draft_id)
     return go_to_list("APPROVED", reviewer, message=f"{draft['company']} sent (mock) and logged in the CRM")
+
+
+@app.post("/api/drafts/<int:draft_id>/send")
+def api_send(draft_id):
+    data = request.get_json(silent=True) or {}
+    reviewer = data.get("reviewer", "")
+    try:
+        crm_id = send_and_log(draft_id, reviewer)
+    except CRMDownError as error:
+        return jsonify({"sent": False, "error": str(error)}), 503
+    except ValueError as error:
+        return jsonify({"sent": False, "error": str(error)}), 403
+    return jsonify({"sent": True, "crm_id": crm_id}), 200
 
 
 if __name__ == "__main__":

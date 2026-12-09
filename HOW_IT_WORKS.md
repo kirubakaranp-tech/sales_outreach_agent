@@ -57,14 +57,17 @@ audit trail.
 
 **outreach/app.py** - the Flask web page, with the HTML in `outreach/templates/`. The tabs show the DRAFT,
 APPROVED, REJECTED and SENT emails. A DRAFT email has Approve, Edit and Approve, and Reject (needs a
-reason). An APPROVED email has a Send button, which uses `send_and_log()` from `crm.py`.
+reason). An APPROVED email has a Send button, which uses `send_and_log()` from `crm.py`. The API
+`POST /api/drafts/<id>/send` does the same and answers 403 if the email is not APPROVED.
 
 **outreach/crm.py** - `send_and_log()` sends an APPROVED email with the mock sender and saves one row in
 `crm_activities` (the prospect_id is the email). The table has `UNIQUE (run_id, prospect_id)` and the insert
 is `INSERT OR IGNORE`, so the same email is never logged twice. Every CRM row has the run_id, and the audit
 trail gets a `send_email` step with the CRM row id. `python -m outreach.crm` sends all APPROVED emails and
-prints the summary. Running it again sends nothing new.
+prints the summary. Running it again sends nothing new. Each email gets a message id, and the mock sender
+skips an id it already sent. `CRM_ONLINE = False` makes the mock CRM "down": then `CRMDownError` is
+raised and the email stays APPROVED.
 
 **tests/** - checks the CSV validation, the mock search, the registry, research, drafts, the rating,
-the approval page, the CRM logging and the guards (`test_guards.py` has the prompt injection test).
+the approval page, the CRM logging, the guards (`test_guards.py`) and the safety rules (`test_safety.py`).
 The tests use a fake LLM, so they need no API key. Run `python -m pytest`.

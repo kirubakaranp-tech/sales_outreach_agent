@@ -39,10 +39,30 @@ Add your Groq API key in `.env`.
 
 One user can start only 3 runs in 10 minutes.
 
+## Safety rules
+
+1. An email can only be sent when its status is APPROVED. Any other status is refused. The API
+   `POST /api/drafts/<id>/send` answers 403.
+2. The send tool has risk DELETE_SEND, so `execute_tool()` only runs it with approval.
+3. Every email has a message id (`run_id-draft_id`). The mock sender never sends the same id twice,
+   so if the agent stops in the middle of a run and starts again, no email is sent twice.
+4. There is only one CRM row for each run and prospect (`UNIQUE` + `INSERT OR IGNORE`).
+5. If the CRM is down, the email stays APPROVED and is not marked as logged (the API answers 503).
+   Run `python -m outreach.crm` again when the CRM is back.
+6. Research text is checked for prompt injection before the AI sees it. Emails are checked for
+   personal data and claims that are not in the research.
+7. Every step is saved in the audit trail. One user can start only 3 runs in 10 minutes.
+
 ## Tests
 
 ```
 python -m pytest
+```
+
+`tests/test_safety.py` checks the safety rules. To save a test report:
+
+```
+python -m pytest -v | Out-File -Encoding utf8 results\test_report.txt
 ```
 
 See `HOW_IT_WORKS.md` for a short explanation of each file.
