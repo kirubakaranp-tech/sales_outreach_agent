@@ -6,6 +6,15 @@ from openai import AuthenticationError, OpenAI
 load_dotenv(override=True)
 
 MODEL = os.getenv("OPENAI_MODEL", "openai/gpt-oss-120b")
+INPUT_PRICE = float(os.getenv("INPUT_PRICE_PER_MILLION", "0.15"))
+OUTPUT_PRICE = float(os.getenv("OUTPUT_PRICE_PER_MILLION", "0.60"))
+
+
+def get_usage(response):
+    if response.usage is None:
+        return {"tokens": 0, "cost": 0.0}
+    cost = (response.usage.prompt_tokens * INPUT_PRICE + response.usage.completion_tokens * OUTPUT_PRICE) / 1000000
+    return {"tokens": response.usage.total_tokens, "cost": cost}
 
 
 def ask_llm(system_prompt, user_prompt):
@@ -21,7 +30,4 @@ def ask_llm(system_prompt, user_prompt):
     except AuthenticationError:
         raise RuntimeError("the API key in .env is not valid. A Groq key starts with gsk_ "
                            "(make one at console.groq.com).")
-    tokens = 0
-    if response.usage is not None:
-        tokens = response.usage.total_tokens
-    return response.choices[0].message.content or "", tokens
+    return response.choices[0].message.content or "", get_usage(response)

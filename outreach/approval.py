@@ -19,7 +19,7 @@ def check_move(draft_id, new_status, reviewer):
     draft = get_draft(draft_id)
     if draft is None:
         raise ValueError(f"draft {draft_id} does not exist")
-    if not reviewer.strip():
+    if not reviewer or not reviewer.strip():
         raise ValueError("please enter the reviewer name")
     if new_status not in NEXT_STATUS.get(draft["status"], []):
         raise ValueError(f"{draft['company']}: the email is {draft['status']}, so it can not move to {new_status}")

@@ -28,7 +28,10 @@ prospects and searches every company.
 is saved as "no research" and the others continue.
 
 **outreach/llm.py** - `ask_llm()` sends a prompt to Groq with the key from `.env` and returns the text and
-the number of tokens used.
+the usage: tokens and cost (input and output tokens times the price per million).
+
+**outreach/report.py** - reads the database and the audit trail of a run and makes the run summary table:
+time, tokens, cost, drafts, approvals, sent emails and CRM rows.
 
 **outreach/drafts.py** - the prompt has the research notes, contact name, industry and our fixed pitch.
 Before the LLM is called, the research text is checked for a prompt injection (an instruction to the
@@ -69,5 +72,6 @@ skips an id it already sent. `CRM_ONLINE = False` makes the mock CRM "down": the
 raised and the email stays APPROVED.
 
 **tests/** - checks the CSV validation, the mock search, the registry, research, drafts, the rating,
-the approval page, the CRM logging, the guards (`test_guards.py`) and the safety rules (`test_safety.py`).
+the approval page, the CRM logging, the guards (`test_guards.py`), the safety rules (`test_safety.py`)
+and small unit tests (`test_units.py`).
 The tests use a fake LLM, so they need no API key. Run `python -m pytest`.

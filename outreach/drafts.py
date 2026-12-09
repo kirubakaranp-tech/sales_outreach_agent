@@ -59,7 +59,7 @@ def allowed_text(prospect, notes):
 
 
 def draft_one(prospect, notes, llm=ask_llm):
-    result = {"draft": None, "status": "BLOCKED", "problems": [], "tokens": 0, "guard": ""}
+    result = {"draft": None, "status": "BLOCKED", "problems": [], "tokens": 0, "cost": 0.0, "guard": ""}
     attack = find_injection(notes)
     if len(attack) > 0:
         result["problems"] = ["prompt injection in the research text: " + ", ".join(attack)]
@@ -68,8 +68,9 @@ def draft_one(prospect, notes, llm=ask_llm):
 
     prompt = make_prompt(prospect, notes)
     for attempt in range(MAX_ATTEMPTS):
-        answer, tokens = llm(SYSTEM_PROMPT, prompt)
-        result["tokens"] = result["tokens"] + tokens
+        answer, usage = llm(SYSTEM_PROMPT, prompt)
+        result["tokens"] = result["tokens"] + usage["tokens"]
+        result["cost"] = result["cost"] + usage["cost"]
         try:
             draft = EmailDraft.model_validate_json(read_json(answer))
         except ValueError:
@@ -109,7 +110,8 @@ def log_draft(run_id, prospect, notes, result):
     log_step(run_id, "draft", f"Write a personal email for {company} using only the research notes.",
              "llm_write_email", {"company": company, "contact_name": prospect["contact_name"],
                                  "industry": prospect["industry"]},
-             {"status": result["status"], "subject": subject, "problems": result["problems"]}, result["tokens"])
+             {"status": result["status"], "subject": subject, "problems": result["problems"],
+              "cost_usd": round(result["cost"], 6)}, result["tokens"])
     if result["guard"] == "output_guard":
         log_step(run_id, "guard", "Block emails with personal data or claims that are not in the research notes.",
                  "output_guard", {"company": company}, {"blocked": True, "problems": result["problems"]})
@@ -149,6 +151,7 @@ def run_drafts(run_id=None, llm=ask_llm):
     delete_drafts(run_id)
     counts = {"DRAFT": 0, "BLOCKED": 0, "NO_RESEARCH": 0}
     total_tokens = 0
+    total_cost = 0.0
     for row in get_research(run_id):
         prospect = prospects[row["company"]]
         if prospect["company"] in reviewed:
@@ -157,11 +160,12 @@ def run_drafts(run_id=None, llm=ask_llm):
         if row["status"] == "researched":
             result = draft_one(prospect, row["notes"], llm)
         else:
-            result = {"draft": None, "status": "NO_RESEARCH", "problems": [], "tokens": 0, "guard": ""}
+            result = {"draft": None, "status": "NO_RESEARCH", "problems": [], "tokens": 0, "cost": 0.0, "guard": ""}
         save_draft(run_id, prospect, result["draft"], result["status"], result["problems"])
         log_draft(run_id, prospect, row["notes"], result)
         counts[result["status"]] = counts[result["status"]] + 1
         total_tokens = total_tokens + result["tokens"]
+        total_cost = total_cost + result["cost"]
         print(f"  {prospect['company']:<18} {result['status']}")
         for problem in result["problems"]:
             print(f"      - {problem}")
@@ -169,7 +173,7 @@ def run_drafts(run_id=None, llm=ask_llm):
     save_samples(run_id)
     print(f"Drafted {counts['DRAFT']} emails with status DRAFT "
           f"({counts['BLOCKED']} blocked, {counts['NO_RESEARCH']} skipped: no research)")
-    print(f"Tokens used: {total_tokens}")
+    print(f"Tokens used: {total_tokens}, cost: ${total_cost:.4f}")
     print(f"Run id: {run_id}. 3 sample drafts saved in {SAMPLES_FILE}")
     return counts
 
