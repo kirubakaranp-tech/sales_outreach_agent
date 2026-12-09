@@ -3,86 +3,51 @@ import sys
 from datetime import datetime
 
 from outreach import audit
-from outreach.audit import get_audit
 from outreach.database import get_crm_activities, get_decisions, get_drafts, get_research, latest_run_id
 
 
-def seconds_between(first, last):
-    return (datetime.fromisoformat(last) - datetime.fromisoformat(first)).total_seconds()
-
-
-def summary_rows(run_id):
-    steps = get_audit(run_id)
-    research = get_research(run_id)
-    drafts = get_drafts(run_id)
-
-    tokens = 0
-    cost = 0.0
-    llm_calls = 0
-    guard_blocks = 0
-    research_end = steps[0]["timestamp"]
-    draft_times = []
-    for step in steps:
-        tokens = tokens + step["tokens"]
-        if step["action"] == "llm_write_email":
-            llm_calls = llm_calls + 1
-            cost = cost + step["observation"].get("cost_usd", 0)
-        if step["step"] == "guard" and step["observation"].get("blocked"):
-            guard_blocks = guard_blocks + 1
-        if step["action"] == "finish_run":
-            research_end = step["timestamp"]
-        if step["step"] == "draft" or step["action"] in ["injection_guard", "output_guard"]:
-            draft_times.append(step["timestamp"])
-
-    researched = 0
-    for row in research:
-        if row["status"] == "researched":
-            researched = researched + 1
-
-    blocked = 0
-    no_research = 0
-    actions = {"approved": 0, "edited and approved": 0, "rejected": 0, "sent": 0}
-    for draft in drafts:
-        if draft["status"] == "BLOCKED":
-            blocked = blocked + 1
-        if draft["status"] == "NO_RESEARCH":
-            no_research = no_research + 1
-        for decision in get_decisions(draft["id"]):
-            actions[decision["action"]] = actions[decision["action"]] + 1
-
-    return [
-        ("Run id", run_id),
-        ("Prospects", len(research)),
-        ("Researched", f"{researched} ({len(research) - researched} no result)"),
-        ("Research time", f"{seconds_between(steps[0]['timestamp'], research_end):.0f} s"),
-        ("Drafting time", f"{seconds_between(draft_times[0], draft_times[-1]):.0f} s" if draft_times else "0 s"),
-        ("Total time (with human review)", f"{seconds_between(steps[0]['timestamp'], steps[-1]['timestamp']):.0f} s"),
-        ("LLM calls", llm_calls),
-        ("Tokens", tokens),
-        ("Cost (USD)", f"${cost:.4f}"),
-        ("Drafts written", len(drafts) - blocked - no_research),
-        ("Drafts blocked by guards", blocked),
-        ("Guard events", guard_blocks),
-        ("Approved", actions["approved"]),
-        ("Edited and approved", actions["edited and approved"]),
-        ("Rejected", actions["rejected"]),
-        ("Sent (mock)", actions["sent"]),
-        ("CRM rows", len(get_crm_activities(run_id))),
-        ("Audit steps", len(steps)),
-    ]
+def seconds(first, last):
+    return round((datetime.fromisoformat(last) - datetime.fromisoformat(first)).total_seconds())
 
 
 def main(run_id=None):
-    if run_id is None:
-        run_id = latest_run_id()
-    if run_id is None or len(get_audit(run_id)) == 0:
+    run_id = run_id or latest_run_id()
+    steps = audit.get_audit(run_id)
+    if len(steps) == 0:
         print("No run found. Run python -m outreach.research first.")
         return None
 
-    lines = [f"# Run summary ({run_id})", "", "| Metric | Value |", "|---|---|"]
-    for name, value in summary_rows(run_id):
-        lines.append(f"| {name} | {value} |")
-    text = "\n".join(lines) + "\n"
+    research = get_research(run_id)
+    drafts = get_drafts(run_id)
+    research_end = steps[0]["timestamp"]
+    for step in steps:
+        if step["action"] == "finish_run":
+            research_end = step["timestamp"]
+    statuses = [draft["status"] for draft in drafts]
+    actions = []
+    for draft in drafts:
+        actions += [decision["action"] for decision in get_decisions(draft["id"])]
+
+    rows = [
+        ("Run id", run_id),
+        ("Prospects", len(research)),
+        ("Researched", len([row for row in research if row["status"] == "researched"])),
+        ("Research time", f"{seconds(steps[0]['timestamp'], research_end)} s"),
+        ("Total time (with human review)", f"{seconds(steps[0]['timestamp'], steps[-1]['timestamp'])} s"),
+        ("LLM calls", len([step for step in steps if step["tokens"] > 0])),
+        ("Tokens", sum(step["tokens"] for step in steps)),
+        ("Cost (USD)", f"${sum(step['observation'].get('cost_usd', 0) for step in steps):.4f}"),
+        ("Drafts written", len(drafts) - statuses.count("BLOCKED") - statuses.count("NO_RESEARCH")),
+        ("Drafts blocked by guards", statuses.count("BLOCKED")),
+        ("Approved", actions.count("approved")),
+        ("Edited and approved", actions.count("edited and approved")),
+        ("Rejected", actions.count("rejected")),
+        ("Sent (mock)", actions.count("sent")),
+        ("CRM rows", len(get_crm_activities(run_id))),
+    ]
+    text = f"# Run summary ({run_id})\n\n| Metric | Value |\n|---|---|\n"
+    for name, value in rows:
+        text += f"| {name} | {value} |\n"
     print(text)
 
     os.makedirs(audit.RESULTS_FOLDER, exist_ok=True)
@@ -94,7 +59,4 @@ def main(run_id=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        main(sys.argv[1])
-    else:
-        main()
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

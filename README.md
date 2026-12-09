@@ -17,13 +17,26 @@ them in `.env` if needed.
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    A[prospects.csv or upload on the page] --> B{{Rate limit + input guard}}
+    B --> C[Research: mock web search, 3 at a time]
+    C --> D{{Injection guard}}
+    D -- attack --> BL[BLOCKED]
+    D -- safe --> E[LLM writes the email: Groq + Pydantic]
+    E --> F{{Output guard: claims + personal data}}
+    F -- bad --> BL
+    F -- ok --> G[DRAFT]
+    G --> H[Human review on the web page]
+    H -- reject with reason --> R[REJECTED]
+    H -- approve or edit --> I[APPROVED]
+    I --> J[Mock send + one CRM row]
+    J --> K[SENT]
+    C & E & H & J -.-> L[(SQLite + audit trail)]
+    L --> M[Report: time, tokens, cost]
 ```
-prospects.csv --> input guard --> research (mock search, 3 at a time) --> injection guard
-     --> LLM writes email (Groq) --> output guard (Pydantic, claims, personal data) --> DRAFT
-     --> human review on the web page (APPROVED / REJECTED) --> send (mock) --> CRM row --> SENT
 
-every step --> audit_trail (run_id, timestamp, step, thought, action, action_input, observation, tokens)
-```
+The same diagram as a picture: `docs/architecture.png`.
 
 - `outreach/` - the agent code, one file for each step (see `HOW_IT_WORKS.md`)
 - `outreach/templates/` - HTML of the approval page
@@ -88,7 +101,8 @@ One user can start only 3 runs in 10 minutes.
    Run `python -m outreach.crm` again when the CRM is back.
 6. Research text is checked for prompt injection before the AI sees it. Emails are checked for
    personal data and claims that are not in the research.
-7. Every step is saved in the audit trail. One user can start only 3 runs in 10 minutes.
+7. Every step is saved in the audit trail. One user can start only 3 runs in 10 minutes, and each run
+   stops drafting when it has used 50000 tokens.
 
 ## Tests
 
@@ -96,8 +110,8 @@ One user can start only 3 runs in 10 minutes.
 python -m pytest
 ```
 
-`tests/test_safety.py` checks the safety rules and `tests/test_units.py` has the unit tests for CSV
-validation, risk levels and the state machine. To save a test report:
+`tests/test_units.py` has the unit tests for CSV validation, risk levels and the state machine, and
+`tests/test_safety.py` checks the safety rules. To save a test report:
 
 ```
 python -m pytest -v | Out-File -Encoding utf8 results\test_report.txt
@@ -110,4 +124,4 @@ target is 80%, set in `pyproject.toml`:
 python -m pytest --cov --cov-report=term-missing | Out-File -Encoding utf8 results\coverage_report.txt
 ```
 
-See `HOW_IT_WORKS.md` for a short explanation of each file.
+See `HOW_IT_WORKS.md` for a short explanation of each file and `DEMO.md` for the 7-minute demo.

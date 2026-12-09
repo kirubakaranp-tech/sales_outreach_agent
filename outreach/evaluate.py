@@ -15,40 +15,24 @@ def ask_score(criterion):
         print("  Please type a number from 1 to 5.")
 
 
-def main(run_id=None, count=5):
-    if run_id is None:
-        run_id = latest_run_id()
-    drafts = get_drafts(run_id, status="DRAFT")[:count]
+def main(run_id=None):
+    run_id = run_id or latest_run_id()
+    drafts = get_drafts(run_id, status="DRAFT")[:5]
     if not drafts:
         print("No drafts found. Run python -m outreach.drafts first.")
         return None
-
-    print("Rate each draft from 1 (bad) to 5 (very good).")
-    print("relevance = fits this company, tone = friendly and professional, accuracy = only true facts\n")
-    rows = []
-    for draft in drafts:
-        print(f"--- {draft['company']} ({draft['contact_name']})")
-        print(f"Subject: {draft['subject']}\n{draft['body']}\n")
-        scores = {}
-        for criterion in CRITERIA:
-            scores[criterion] = ask_score(criterion)
-        note = input("  note (optional): ").strip().replace("|", "/")
-        rows.append({"company": draft["company"], "scores": scores, "note": note})
-
+    print("Rate each draft from 1 (bad) to 5 (very good). accuracy = only true facts\n")
     lines = [f"# Rating table ({run_id})", "", "| # | Company | Relevance | Tone | Accuracy | Note |",
              "|---|---|---|---|---|---|"]
-    totals = {"relevance": 0, "tone": 0, "accuracy": 0}
-    number = 0
-    for row in rows:
-        number = number + 1
-        scores = row["scores"]
-        lines.append(f"| {number} | {row['company']} | {scores['relevance']} | {scores['tone']} | "
-                     f"{scores['accuracy']} | {row['note']} |")
-        for criterion in CRITERIA:
-            totals[criterion] = totals[criterion] + scores[criterion]
-    averages = []
-    for criterion in CRITERIA:
-        averages.append(str(round(totals[criterion] / len(rows), 1)))
+    totals = [0, 0, 0]
+    for number, draft in enumerate(drafts, start=1):
+        print(f"--- {draft['company']}\nSubject: {draft['subject']}\n{draft['body']}\n")
+        scores = [ask_score(criterion) for criterion in CRITERIA]
+        note = input("  note (optional): ").strip().replace("|", "/")
+        lines.append(f"| {number} | {draft['company']} | {scores[0]} | {scores[1]} | {scores[2]} | {note} |")
+        for i in range(3):
+            totals[i] += scores[i]
+    averages = [round(total / len(drafts), 1) for total in totals]
     lines.append(f"| | **Average** | {averages[0]} | {averages[1]} | {averages[2]} | |")
 
     os.makedirs(os.path.dirname(RATINGS_FILE), exist_ok=True)
@@ -56,11 +40,8 @@ def main(run_id=None, count=5):
         file.write("\n".join(lines) + "\n")
     print("\n".join(lines))
     print(f"\nSaved {RATINGS_FILE}")
-    return rows
+    return lines
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        main(sys.argv[1])
-    else:
-        main()
+    main(sys.argv[1] if len(sys.argv) > 1 else None)
