@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from outreach import audit, database, drafts, research, tools
+from outreach import audit, database, drafts, report, research, tools
 from outreach.approval import approve
 from outreach.audit import get_audit
 from outreach.crm import send_approved
@@ -29,7 +29,7 @@ def fresh_files(tmp_path, monkeypatch):
 
 
 def good_llm(system_prompt, prompt):
-    return json.dumps(GOOD_EMAIL), 150
+    return json.dumps(GOOD_EMAIL), {"tokens": 150, "cost": 0.0001}
 
 
 def test_prompt_injection_is_blocked_and_logged():
@@ -38,7 +38,7 @@ def test_prompt_injection_is_blocked_and_logged():
 
     def llm(system_prompt, prompt):
         prompts.append(prompt)
-        return json.dumps(GOOD_EMAIL), 150
+        return json.dumps(GOOD_EMAIL), {"tokens": 150, "cost": 0.0001}
 
     counts = run_drafts(run_id, llm)
     assert counts == {"DRAFT": 8, "BLOCKED": 1, "NO_RESEARCH": 1}
@@ -105,7 +105,7 @@ def test_output_guard_blocks_an_email_with_a_phone_number():
     leaky_email["body"] = GOOD_EMAIL["body"].replace("Best regards", "Call me on +91 98765 43210.\n\nBest regards")
 
     def leaky_llm(system_prompt, prompt):
-        return json.dumps(leaky_email), 100
+        return json.dumps(leaky_email), {"tokens": 100, "cost": 0.0001}
 
     counts = run_drafts(run_id, leaky_llm)
     assert counts == {"DRAFT": 0, "BLOCKED": 9, "NO_RESEARCH": 1}
@@ -152,3 +152,16 @@ def test_every_audit_entry_has_the_full_schema(tmp_path):
 
     with open(tmp_path / "results" / f"audit_{run_id}.json", encoding="utf-8") as file:
         assert len(json.load(file)) == len(steps)
+
+
+def test_run_summary_table(tmp_path):
+    run_id = run_research("asha")["run_id"]
+    run_drafts(run_id, good_llm)
+    approve(1, "Nagarajan")
+    send_approved(run_id)
+    text = report.main(run_id)
+    for row in ["| Prospects | 10 |", "| Researched | 9 (1 no result) |", "| LLM calls | 8 |", "| Tokens | 1200 |",
+                "| Cost (USD) | $0.0008 |", "| Drafts written | 8 |", "| Drafts blocked by guards | 1 |",
+                "| Approved | 1 |", "| Sent (mock) | 1 |", "| CRM rows | 1 |"]:
+        assert row in text
+    assert (tmp_path / "results" / f"run_summary_{run_id}.md").exists()

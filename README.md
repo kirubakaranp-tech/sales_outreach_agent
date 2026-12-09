@@ -11,21 +11,58 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Add your Groq API key in `.env`.
+Add your Groq API key in `.env`. The cost in the run summary uses `INPUT_PRICE_PER_MILLION=0.15` and
+`OUTPUT_PRICE_PER_MILLION=0.60` (USD). Check the price for your model at console.groq.com and change
+them in `.env` if needed.
 
-## How to run
+## Architecture
+
+```
+prospects.csv --> input guard --> research (mock search, 3 at a time) --> injection guard
+     --> LLM writes email (Groq) --> output guard (Pydantic, claims, personal data) --> DRAFT
+     --> human review on the web page (APPROVED / REJECTED) --> send (mock) --> CRM row --> SENT
+
+every step --> audit_trail (run_id, timestamp, step, thought, action, action_input, observation, tokens)
+```
+
+- `outreach/` - the agent code, one file for each step (see `HOW_IT_WORKS.md`)
+- `outreach/templates/` - HTML of the approval page
+- `data/outreach.db` - SQLite: runs, research, drafts, decisions, crm_activities, audit_trail, user_runs
+- `tests/` - pytest tests, with a fake LLM so no API key is needed
+
+## Run the complete workflow
+
+```
+python -m outreach.research kirubakaran
+python -m outreach.drafts
+python -m outreach.app
+python -m outreach.crm
+python -m outreach.audit
+python -m outreach.report
+```
+
+1. Research all 10 prospects. A new run id is made, for example `run_2026_002`.
+2. Draft an email for each prospect with the LLM. Vandelay Imports is blocked by the injection guard.
+3. Open http://127.0.0.1:5000 and approve, edit or reject the drafts. Stop the page with Ctrl+C.
+4. Send the approved emails (mock) and log them in the CRM.
+5. Show the audit trail and save it in `results/audit_<run_id>.json`.
+6. Show the run summary (time, tokens, cost, drafts, approvals) and save it in
+   `results/run_summary_<run_id>.md`.
+
+## All commands
 
 | Step | Command |
 |---|---|
 | Load and check prospects | `python -m outreach.prospects` |
 | Mock company search | `python -m outreach.registry` |
-| Research all prospects (you can add your name) | `python -m outreach.research Nagarajan` |
+| Research all prospects (you can add your name) | `python -m outreach.research kirubakaran` |
 | Draft an email for each prospect | `python -m outreach.drafts` |
 | Rate 5 drafts yourself | `python -m outreach.evaluate` |
 | Approve, edit or reject drafts | `python -m outreach.app`, then open http://127.0.0.1:5000 |
 | Send approved emails (mock) and log them in the CRM | `python -m outreach.crm` |
 | Show and save the audit trail of the latest run | `python -m outreach.audit` |
 | Show the audit trail of one run | `python -m outreach.audit run_2026_001` |
+| Run summary table of the latest run | `python -m outreach.report` |
 
 ## Data
 
@@ -35,7 +72,7 @@ Add your Groq API key in `.env`.
 - `data/outreach.db` - SQLite database with runs, research, drafts, decisions, CRM activities and the
   audit trail (made when you run it)
 - `results/` - 3 sample drafts, your rating table, screenshots, `outbox.txt` (the mock sent emails)
-  and `audit_<run_id>.json`
+  `audit_<run_id>.json`, `run_summary_<run_id>.md`, the test report and the coverage report
 
 One user can start only 3 runs in 10 minutes.
 
@@ -59,10 +96,18 @@ One user can start only 3 runs in 10 minutes.
 python -m pytest
 ```
 
-`tests/test_safety.py` checks the safety rules. To save a test report:
+`tests/test_safety.py` checks the safety rules and `tests/test_units.py` has the unit tests for CSV
+validation, risk levels and the state machine. To save a test report:
 
 ```
 python -m pytest -v | Out-File -Encoding utf8 results\test_report.txt
+```
+
+Coverage of the safety code (guardrail, approval, crm, registry, prospects, audit, tools). The
+target is 80%, set in `pyproject.toml`:
+
+```
+python -m pytest --cov --cov-report=term-missing | Out-File -Encoding utf8 results\coverage_report.txt
 ```
 
 See `HOW_IT_WORKS.md` for a short explanation of each file.

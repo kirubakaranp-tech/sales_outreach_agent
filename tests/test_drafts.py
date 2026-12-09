@@ -37,7 +37,7 @@ def fresh_files(tmp_path, monkeypatch):
 
 
 def good_llm(system_prompt, prompt):
-    return "Here is the email:\n" + json.dumps(GOOD_EMAIL), 120
+    return "Here is the email:\n" + json.dumps(GOOD_EMAIL), {"tokens": 120, "cost": 0.0001}
 
 
 def test_pydantic_checks_the_structure():
@@ -76,7 +76,7 @@ def test_good_email_is_a_draft_and_made_up_email_is_blocked():
 
     def made_up_llm(system_prompt, prompt):
         prompts.append(prompt)
-        return json.dumps(MADE_UP_EMAIL), 100
+        return json.dumps(MADE_UP_EMAIL), {"tokens": 100, "cost": 0.0001}
 
     result = draft_one(PROSPECT, NOTES, made_up_llm)
     assert result["status"] == "BLOCKED"
@@ -90,7 +90,7 @@ def test_invalid_answer_gets_one_more_try():
     answers = ["Sorry, no JSON here.", json.dumps(GOOD_EMAIL)]
 
     def llm(system_prompt, prompt):
-        return answers.pop(0), 50
+        return answers.pop(0), {"tokens": 50, "cost": 0.0001}
 
     result = draft_one(PROSPECT, NOTES, llm)
     assert result["status"] == "DRAFT"
