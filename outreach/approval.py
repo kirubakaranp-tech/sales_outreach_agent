@@ -29,8 +29,9 @@ def check_move(draft_id, new_status, reviewer):
 def move(draft_id, new_status, action, reviewer, reason=""):
     draft = check_move(draft_id, new_status, reviewer)
     save_decision(draft, action, new_status, reviewer, reason)
-    log_step(draft["run_id"], "status_change", {"company": draft["company"], "from": draft["status"],
-                                                 "to": new_status, "reviewer": reviewer, "reason": reason})
+    log_step(draft["run_id"], "status_change", f"Move the email for {draft['company']} to {new_status}.", action,
+             {"company": draft["company"], "reviewer": reviewer, "reason": reason},
+             {"from": draft["status"], "to": new_status})
     return draft
 
 
@@ -54,8 +55,8 @@ def reject(draft_id, reviewer, reason):
     return move(draft_id, "REJECTED", "rejected", reviewer, reason)
 
 
-def list_drafts(status):
-    drafts = get_drafts_by_status(status)
+def list_drafts(status, run_id):
+    drafts = get_drafts_by_status(run_id, status)
     for draft in drafts:
         draft["decisions"] = get_decisions(draft["id"])
         draft["crm"] = get_crm_activity(draft["run_id"], draft["email"])

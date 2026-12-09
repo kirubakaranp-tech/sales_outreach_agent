@@ -75,8 +75,8 @@ def test_crm_rows_are_linked_to_the_audit_trail(run_id):
     send_approved(run_id)
     crm_ids = []
     for step in get_audit(run_id):
-        if step["step"] == "crm_logged":
-            crm_ids.append(step["detail"]["crm_id"])
+        if step["action"] == "send_email":
+            crm_ids.append(step["observation"]["crm_id"])
     assert crm_ids == [1, 2, 3, 4]
     for row in get_crm_activities(run_id):
         assert row["run_id"] == run_id

@@ -21,4 +21,7 @@ def ask_llm(system_prompt, user_prompt):
     except AuthenticationError:
         raise RuntimeError("the API key in .env is not valid. A Groq key starts with gsk_ "
                            "(make one at console.groq.com).")
-    return response.choices[0].message.content or ""
+    tokens = 0
+    if response.usage is not None:
+        tokens = response.usage.total_tokens
+    return response.choices[0].message.content or "", tokens
