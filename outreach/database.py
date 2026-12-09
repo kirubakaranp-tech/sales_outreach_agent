@@ -1,7 +1,7 @@
 import json
 import os
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 DB_FILE = os.path.join("data", "outreach.db")
 
@@ -29,12 +29,21 @@ def connect():
         status TEXT,
         notes TEXT,
         created_at TEXT)""")
-    conn.execute("""CREATE TABLE IF NOT EXISTS audit_log (
+    conn.execute("""CREATE TABLE IF NOT EXISTS audit_trail (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         run_id TEXT,
-        created_at TEXT,
+        timestamp TEXT,
         step TEXT,
-        detail TEXT)""")
+        thought TEXT,
+        action TEXT,
+        action_input TEXT,
+        observation TEXT,
+        tokens INTEGER)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS user_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user TEXT,
+        run_id TEXT,
+        started_at TEXT)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS drafts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         run_id TEXT,
@@ -172,11 +181,11 @@ def get_draft(draft_id):
     return to_draft(row)
 
 
-def get_drafts_by_status(status):
+def get_drafts_by_status(run_id, status):
     conn = connect()
     rows = conn.execute("SELECT drafts.*, research.notes FROM drafts LEFT JOIN research "
                         "ON research.run_id = drafts.run_id AND research.company = drafts.company "
-                        "WHERE drafts.status = ? ORDER BY drafts.id", (status,)).fetchall()
+                        "WHERE drafts.run_id = ? AND drafts.status = ? ORDER BY drafts.id", (run_id, status)).fetchall()
     conn.close()
     drafts = []
     for row in rows:
@@ -184,9 +193,10 @@ def get_drafts_by_status(status):
     return drafts
 
 
-def count_by_status():
+def count_by_status(run_id):
     conn = connect()
-    rows = conn.execute("SELECT status, COUNT(*) AS total FROM drafts GROUP BY status").fetchall()
+    rows = conn.execute("SELECT status, COUNT(*) AS total FROM drafts WHERE run_id = ? GROUP BY status",
+                        (run_id,)).fetchall()
     conn.close()
     counts = {}
     for row in rows:
@@ -251,3 +261,19 @@ def get_crm_activities(run_id):
     for row in rows:
         activities.append(dict(row))
     return activities
+
+
+def save_user_run(user, run_id):
+    conn = connect()
+    conn.execute("INSERT INTO user_runs (user, run_id, started_at) VALUES (?, ?, ?)", (user, run_id, now()))
+    conn.commit()
+    conn.close()
+
+
+def count_recent_runs(user, minutes):
+    since = (datetime.now() - timedelta(minutes=minutes)).isoformat(timespec="seconds")
+    conn = connect()
+    row = conn.execute("SELECT COUNT(*) AS total FROM user_runs WHERE user = ? AND started_at > ?",
+                       (user, since)).fetchone()
+    conn.close()
+    return row["total"]

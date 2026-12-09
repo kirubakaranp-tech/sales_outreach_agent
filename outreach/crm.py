@@ -11,7 +11,9 @@ from outreach.registry import execute_tool
 def log_to_crm(draft):
     crm_id = save_crm_activity(draft["email"], draft["subject"], draft["body"], draft["run_id"])
     if crm_id is not None:
-        log_step(draft["run_id"], "crm_logged", {"company": draft["company"], "crm_id": crm_id})
+        log_step(draft["run_id"], "send", f"Send the approved email to {draft['company']} and log it in the CRM.",
+                 "send_email", {"company": draft["company"], "to": draft["email"], "subject": draft["subject"]},
+                 {"sent": True, "crm_id": crm_id})
     return crm_id
 
 

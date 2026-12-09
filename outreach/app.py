@@ -2,7 +2,7 @@ from flask import Flask, redirect, render_template, request, url_for
 
 from outreach.approval import STATUSES, approve, edit_and_approve, list_drafts, reject
 from outreach.crm import send_and_log
-from outreach.database import count_by_status, get_draft
+from outreach.database import count_by_status, get_draft, latest_run_id
 
 app = Flask(__name__)
 
@@ -18,8 +18,10 @@ def index():
     status = request.args.get("status", "DRAFT")
     if status not in STATUSES:
         status = "DRAFT"
-    return render_template("drafts.html", status=status, statuses=STATUSES, drafts=list_drafts(status),
-                           counts=count_by_status(), reviewer=request.cookies.get("reviewer", ""),
+    run_id = latest_run_id()
+    return render_template("drafts.html", run_id=run_id, status=status, statuses=STATUSES,
+                           drafts=list_drafts(status, run_id), counts=count_by_status(run_id),
+                           reviewer=request.cookies.get("reviewer", ""),
                            message=request.args.get("message", ""), error=request.args.get("error", ""))
 
 

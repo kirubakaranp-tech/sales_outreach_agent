@@ -72,17 +72,18 @@ def test_every_step_is_in_the_audit_trail():
     names = []
     for step in steps:
         names.append(step["step"])
-    assert names[0] == "run_started"
-    assert names[1] == "prospects_loaded"
-    assert names[-1] == "run_finished"
-    assert names.count("search_company") == 10
-    assert names.count("save_research") == 10
-    assert steps[-1]["detail"] == {"researched": 9, "no_result": 1}
+    assert names[:3] == ["rate_limit", "start", "input_guard"]
+    assert names[-1] == "finish"
+    assert names.count("research") == 10
+    assert steps[-1]["observation"] == {"researched": 9, "no_result": 1}
 
 
-def test_emails_are_masked_in_the_audit_trail():
-    log_step("run_x", "save_research", {"contact": "ravi.menon@acme.example"})
-    assert get_audit("run_x")[0]["detail"] == {"contact": "***@acme.example"}
+def test_emails_and_phones_are_masked_in_the_audit_trail():
+    log_step("run_x", "research", "a test", "save_research", {"contact": "ravi.menon@acme.example"},
+             {"phone": "+91 98765 43210"})
+    step = get_audit("run_x")[0]
+    assert step["action_input"] == {"contact": "***@acme.example"}
+    assert step["observation"] == {"phone": "***phone***"}
 
 
 def test_main_prints_the_expected_lines(capsys):

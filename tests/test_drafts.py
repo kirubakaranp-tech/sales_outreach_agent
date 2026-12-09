@@ -37,7 +37,7 @@ def fresh_files(tmp_path, monkeypatch):
 
 
 def good_llm(system_prompt, prompt):
-    return "Here is the email:\n" + json.dumps(GOOD_EMAIL)
+    return "Here is the email:\n" + json.dumps(GOOD_EMAIL), 120
 
 
 def test_pydantic_checks_the_structure():
@@ -67,36 +67,39 @@ def test_guardrail():
 
 
 def test_good_email_is_a_draft_and_made_up_email_is_blocked():
-    draft, status, problems = draft_one(PROSPECT, NOTES, good_llm)
-    assert status == "DRAFT"
-    assert problems == []
+    result = draft_one(PROSPECT, NOTES, good_llm)
+    assert result["status"] == "DRAFT"
+    assert result["problems"] == []
+    assert result["tokens"] == 120
 
     prompts = []
 
     def made_up_llm(system_prompt, prompt):
         prompts.append(prompt)
-        return json.dumps(MADE_UP_EMAIL)
+        return json.dumps(MADE_UP_EMAIL), 100
 
-    draft, status, problems = draft_one(PROSPECT, NOTES, made_up_llm)
-    assert status == "BLOCKED"
+    result = draft_one(PROSPECT, NOTES, made_up_llm)
+    assert result["status"] == "BLOCKED"
+    assert result["guard"] == "output_guard"
+    assert result["tokens"] == 200
     assert len(prompts) == 2
-    assert "claims that are not in the research notes" in prompts[1]
+    assert "Your last email broke these rules" in prompts[1]
 
 
 def test_invalid_answer_gets_one_more_try():
     answers = ["Sorry, no JSON here.", json.dumps(GOOD_EMAIL)]
 
     def llm(system_prompt, prompt):
-        return answers.pop(0)
+        return answers.pop(0), 50
 
-    draft, status, problems = draft_one(PROSPECT, NOTES, llm)
-    assert status == "DRAFT"
+    result = draft_one(PROSPECT, NOTES, llm)
+    assert result["status"] == "DRAFT"
 
 
 def test_every_prospect_gets_a_stored_draft():
     run_id = run_research()["run_id"]
     counts = run_drafts(run_id, good_llm)
-    assert counts == {"DRAFT": 9, "BLOCKED": 0, "NO_RESEARCH": 1}
+    assert counts == {"DRAFT": 8, "BLOCKED": 1, "NO_RESEARCH": 1}
     stored = get_drafts(run_id)
     assert len(stored) == 10
     assert stored[0]["status"] == "DRAFT"

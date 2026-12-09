@@ -86,7 +86,7 @@ def test_decisions_are_in_the_audit_trail():
     changes = []
     for step in get_audit("run_2026_001"):
         if step["step"] == "status_change":
-            changes.append(step["detail"]["to"])
+            changes.append(step["observation"]["to"])
     assert changes == ["APPROVED", "REJECTED"]
 
 
