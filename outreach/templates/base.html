@@ -4,43 +4,26 @@
   <meta charset="utf-8">
   <title>Outreach approval</title>
   <style>
-    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f3f4f6; color: #1f2937; }
-    header { padding: 14px 24px; background: #1e3a8a; color: white; }
-    header h1 { margin: 0; font-size: 20px; }
-    main { max-width: 860px; margin: 20px auto; padding: 0 16px; }
-    .tabs a { display: inline-block; margin-right: 6px; padding: 7px 14px; border: 1px solid #d1d5db;
-              border-radius: 6px; background: white; color: #1f2937; text-decoration: none; }
-    .tabs a.active { border-color: #1e3a8a; background: #1e3a8a; color: white; }
-    .card { margin: 16px 0; padding: 18px 20px; border: 1px solid #e5e7eb; border-radius: 8px; background: white; }
-    .card h2 { margin: 0; font-size: 18px; }
-    .to { margin: 4px 0 12px; color: #6b7280; font-size: 14px; }
-    .research { margin-bottom: 12px; padding: 8px 12px; border-left: 4px solid #3b82f6; background: #eff6ff;
-                font-size: 14px; }
-    .body { padding: 12px; border: 1px solid #e5e7eb; border-radius: 6px; background: #f9fafb; white-space: pre-wrap; }
-    .badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; vertical-align: middle; }
-    .DRAFT { background: #e5e7eb; }
-    .APPROVED { background: #dcfce7; color: #166534; }
-    .REJECTED { background: #fee2e2; color: #991b1b; }
-    .SENT { background: #ede9fe; color: #5b21b6; }
-    .decision { margin: 10px 0 0; padding: 8px 12px; border-radius: 6px; font-size: 14px; }
-    label { display: block; margin: 10px 0 4px; font-size: 14px; font-weight: bold; }
-    input, textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;
-                      font: inherit; }
-    button, .button { display: inline-block; margin-top: 10px; padding: 8px 14px; border: none; border-radius: 6px;
-                      color: white; font: inherit; text-decoration: none; cursor: pointer; }
+    body { font-family: Arial, sans-serif; background: #f3f4f6; margin: 0; }
+    header { background: #1e3a8a; color: white; padding: 12px 24px; font-size: 20px; }
+    main { max-width: 860px; margin: 20px auto; }
+    .card { background: white; border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 14px 0; }
+    .tabs a { padding: 6px 12px; border: 1px solid #ccc; border-radius: 6px; background: white; color: black; }
+    .tabs a.active { background: #1e3a8a; color: white; }
+    .research { background: #eff6ff; padding: 8px; font-size: 14px; }
+    .body { white-space: pre-wrap; background: #f9fafb; padding: 10px; border: 1px solid #eee; }
+    .note { padding: 8px; border-radius: 6px; font-size: 14px; }
+    .APPROVED, .message { background: #dcfce7; }
+    .REJECTED, .BLOCKED, .error { background: #fee2e2; }
+    .SENT { background: #ede9fe; }
+    input, textarea { width: 100%; padding: 6px; margin: 4px 0 8px; box-sizing: border-box; }
+    button, .button { padding: 7px 14px; border: none; border-radius: 6px; color: white; background: #2563eb; }
     .green { background: #16a34a; }
-    .blue { background: #2563eb; }
     .red { background: #dc2626; }
-    .grey { background: #6b7280; }
-    .message, .error { padding: 10px 14px; border-radius: 6px; }
-    .message { background: #dcfce7; }
-    .error { background: #fee2e2; }
   </style>
 </head>
 <body>
-  <header><h1>Sales outreach - approval</h1></header>
-  <main>
-    {% block content %}{% endblock %}
-  </main>
+  <header>Sales outreach - approval</header>
+  <main>{% block content %}{% endblock %}</main>
 </body>
 </html>

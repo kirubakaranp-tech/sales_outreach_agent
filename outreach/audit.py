@@ -3,7 +3,7 @@ import os
 import re
 import sys
 
-from outreach.database import connect, latest_run_id, now
+from outreach.database import execute, fetch, latest_run_id, now
 from outreach.guardrail import PHONE_PATTERN
 
 RESULTS_FOLDER = "results"
@@ -15,44 +15,29 @@ def mask(text):
 
 
 def log_step(run_id, step, thought, action, action_input, observation, tokens=0):
-    conn = connect()
-    conn.execute("INSERT INTO audit_trail (run_id, timestamp, step, thought, action, action_input, observation, "
-                 "tokens) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                 (run_id, now(), step, thought, action, mask(json.dumps(action_input)),
-                  mask(json.dumps(observation)), tokens))
-    conn.commit()
-    conn.close()
+    execute("INSERT INTO audit_trail (run_id, timestamp, step, thought, action, action_input, observation, tokens) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (run_id, now(), step, thought, action, mask(json.dumps(action_input)), mask(json.dumps(observation)),
+             tokens))
 
 
 def get_audit(run_id):
-    conn = connect()
-    rows = conn.execute("SELECT * FROM audit_trail WHERE run_id = ? ORDER BY id", (run_id,)).fetchall()
-    conn.close()
-    steps = []
-    for row in rows:
-        step = dict(row)
+    steps = fetch("SELECT * FROM audit_trail WHERE run_id = ? ORDER BY id", (run_id,))
+    for step in steps:
         step["action_input"] = json.loads(step["action_input"])
         step["observation"] = json.loads(step["observation"])
-        steps.append(step)
     return steps
 
 
 def main(run_id=None):
-    if run_id is None:
-        run_id = latest_run_id()
-    if run_id is None:
-        print("No run found. Run python -m outreach.research first.")
-        return None
-
+    run_id = run_id or latest_run_id()
     steps = get_audit(run_id)
-    total_tokens = 0
-    for step in steps:
-        total_tokens = total_tokens + step["tokens"]
-    print(f"Audit trail for {run_id} - steps: {len(steps)}, tokens: {total_tokens}")
-
-    number = 0
-    for step in steps:
-        number = number + 1
+    if len(steps) == 0:
+        print("No audit steps found. Run python -m outreach.research first.")
+        return None
+    tokens = sum(step["tokens"] for step in steps)
+    print(f"Audit trail for {run_id} - steps: {len(steps)}, tokens: {tokens}")
+    for number, step in enumerate(steps, start=1):
         print(f"{number}. {step['timestamp']} | {step['step']} | {step['action']} | tokens: {step['tokens']}")
         print(f"   thought: {step['thought']}")
         print(f"   action_input: {json.dumps(step['action_input'])}")
@@ -67,7 +52,4 @@ def main(run_id=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        main(sys.argv[1])
-    else:
-        main()
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

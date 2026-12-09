@@ -1,18 +1,11 @@
 from pydantic import ValidationError
 
 from outreach.audit import log_step
-from outreach.database import (get_crm_activity, get_decisions, get_draft, get_drafts_by_status, save_decision,
-                               update_email)
+from outreach.database import get_crm_activity, get_decisions, get_draft, get_drafts, save_decision, update_email
 from outreach.drafts import EmailDraft
 
-STATUSES = ["DRAFT", "APPROVED", "REJECTED", "SENT"]
-
-NEXT_STATUS = {
-    "DRAFT": ["APPROVED", "REJECTED"],
-    "APPROVED": ["SENT"],
-    "REJECTED": [],
-    "SENT": [],
-}
+STATUSES = ["DRAFT", "APPROVED", "REJECTED", "SENT", "BLOCKED"]
+NEXT_STATUS = {"DRAFT": ["APPROVED", "REJECTED"], "APPROVED": ["SENT"], "REJECTED": [], "SENT": []}
 
 
 def check_move(draft_id, new_status, reviewer):
@@ -56,7 +49,7 @@ def reject(draft_id, reviewer, reason):
 
 
 def list_drafts(status, run_id):
-    drafts = get_drafts_by_status(run_id, status)
+    drafts = get_drafts(run_id, status)
     for draft in drafts:
         draft["decisions"] = get_decisions(draft["id"])
         draft["crm"] = get_crm_activity(draft["run_id"], draft["email"])
