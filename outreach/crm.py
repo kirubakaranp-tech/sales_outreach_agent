@@ -7,8 +7,18 @@ from outreach.database import (get_crm_activities, get_crm_activity, get_decisio
                                save_crm_activity)
 from outreach.registry import execute_tool
 
+CRM_ONLINE = True
+
+
+class CRMDownError(Exception):
+    pass
+
 
 def log_to_crm(draft):
+    if not CRM_ONLINE:
+        log_step(draft["run_id"], "send", "The email was sent, now log it in the CRM.", "crm_log",
+                 {"company": draft["company"]}, {"logged": False, "error": "the mock CRM is down"})
+        raise CRMDownError(f"{draft['company']}: the mock CRM is down, so the email is not marked as logged")
     crm_id = save_crm_activity(draft["email"], draft["subject"], draft["body"], draft["run_id"])
     if crm_id is not None:
         log_step(draft["run_id"], "send", f"Send the approved email to {draft['company']} and log it in the CRM.",
@@ -21,7 +31,8 @@ def send_and_log(draft_id, reviewer):
     draft = check_move(draft_id, "SENT", reviewer)
     crm_id = None
     if get_crm_activity(draft["run_id"], draft["email"]) is None:
-        args = {"to": draft["email"], "subject": draft["subject"], "body": draft["body"]}
+        message_id = f"{draft['run_id']}-{draft['id']}"
+        args = {"to": draft["email"], "subject": draft["subject"], "body": draft["body"], "message_id": message_id}
         result = execute_tool("send_email", args, approved=draft["status"] == "APPROVED")
         if not result["ok"]:
             raise ValueError(result["error"])
@@ -33,7 +44,11 @@ def send_and_log(draft_id, reviewer):
 def send_approved(run_id):
     sent = []
     for draft in get_drafts(run_id, status="APPROVED"):
-        crm_id = send_and_log(draft["id"], "agent")
+        try:
+            crm_id = send_and_log(draft["id"], "agent")
+        except CRMDownError as error:
+            print(f"  stopped: {error}. Run it again when the CRM is back.")
+            continue
         sent.append((draft["company"], crm_id))
     return sent
 

@@ -75,7 +75,7 @@ def test_only_approved_emails_can_be_sent():
 
 
 def test_send_email_tool_needs_approval():
-    args = {"to": "sales@acme.example", "subject": "Hi", "body": "Hello"}
+    args = {"to": "sales@acme.example", "subject": "Hi", "body": "Hello", "message_id": "test-1"}
     assert execute_tool("send_email", args) == {"ok": False, "error": "approval required"}
     assert execute_tool("send_email", args, approved=True)["ok"] is True
 
