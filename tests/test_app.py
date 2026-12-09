@@ -60,3 +60,11 @@ def test_upload_csv_is_checked_by_the_input_guard(tmp_path, monkeypatch):
     page = client.post("/upload", data={"csv_file": (io.BytesIO(b"name\nAcme\n"), "bad.csv")}, follow_redirects=True)
     assert "the input guard blocked bad.csv" in page.get_data(as_text=True)
     assert (tmp_path / "prospects.csv").read_text() == good
+
+    def locked(source, target):
+        raise PermissionError("the file is open")
+
+    monkeypatch.setattr("shutil.copyfile", locked)
+    page = client.post("/upload", data={"csv_file": (io.BytesIO(good.encode()), "new.csv")}, follow_redirects=True)
+    assert "is open in another program" in page.get_data(as_text=True)
+    assert not (tmp_path / "data" / "upload_check.csv").exists()

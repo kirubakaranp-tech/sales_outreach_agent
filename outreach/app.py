@@ -1,4 +1,5 @@
 import os
+import shutil
 
 from flask import Flask, jsonify, redirect, render_template, request, url_for
 
@@ -35,7 +36,12 @@ def upload():
     if problem is not None:
         os.remove(check_path)
         return back(error=f"the input guard blocked {file.filename}: {problem}")
-    os.replace(check_path, prospects.PROSPECTS_FILE)
+    try:
+        shutil.copyfile(check_path, prospects.PROSPECTS_FILE)
+    except PermissionError:
+        return back(error="data/prospects.csv is open in another program (like Excel). Close it and upload again.")
+    finally:
+        os.remove(check_path)
     valid, invalid = prospects.load_prospects(prospects.PROSPECTS_FILE)
     return back(message=f"Uploaded {file.filename}: {len(valid)} prospects, {len(invalid)} invalid rows skipped. "
                         "Now run python -m outreach.research")
